@@ -34,6 +34,13 @@ class DayTime implements Comparable<DayTime> {
   String format() =>
       '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
+  /// JSON form: the `HH:MM` string (used for the cache file + Firestore docs).
+  String toJson() => format();
+
+  /// Parses the JSON form; null-safe (returns null for null/blank/malformed).
+  static DayTime? fromJson(Object? value) =>
+      value is String ? DayTime.tryParse(value) : null;
+
   /// Formats as 12-hour clock with am/pm for friendlier display, e.g. `5:03 AM`.
   String format12() {
     final period = hour < 12 ? 'AM' : 'PM';

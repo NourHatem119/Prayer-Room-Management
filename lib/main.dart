@@ -6,6 +6,7 @@ import 'src/admin/admin_shell.dart';
 import 'src/data/aladhan_api.dart';
 import 'src/data/mock_prayer_repository.dart';
 import 'src/data/settings_repository.dart';
+import 'src/display/display_config.dart';
 import 'src/display/display_controller.dart';
 import 'src/display/display_screen.dart';
 import 'src/services/clock_service.dart';
@@ -107,6 +108,7 @@ class _Launcher extends StatelessWidget {
             settings: MockSettingsRepository(),
             api: AladhanApi(),
             clock: clock,
+            config: DisplayConfig.demoAllScreens(),
           ),
         ),
       ],

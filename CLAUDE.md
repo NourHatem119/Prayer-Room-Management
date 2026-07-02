@@ -33,12 +33,14 @@ browser window.
 ## Architecture
 
 **Mock-first, backend-agnostic.** The UI depends only on the abstract
-`PrayerRepository` and `SettingsRepository` (`lib/src/data/`). Currently backed
-by in-memory `MockPrayerRepository`/`MockSettingsRepository` that seed ~45 days
-around "today". Swapping to Firebase/Supabase means implementing those two
-interfaces and replacing two lines in each `main_*.dart` — **never reach for a
-concrete backend from UI/controller code.** Firebase vs Supabase is not yet
-chosen.
+`PrayerRepository` and `SettingsRepository` (`lib/src/data/`). The shared backend is **Cloud Firestore** (`FirestorePrayerRepository` /
+`FirestoreSettingsRepository`), activated when Firebase `--dart-define` config
+is supplied (see `docs/backend-setup.md`); otherwise the app falls back to the
+in-memory `MockPrayerRepository`/`MockSettingsRepository` (or the display's
+imported IDS schedule). The display wraps its repo in `CachingPrayerRepository`
+— a locally-persisted, offline-capable mirror that refreshes as Firestore pushes
+changes. **Never reach for a concrete backend from UI/controller code.**
+`main_*.dart` pick the repositories via `tryFirebaseBackend(...)`.
 
 **Entry points & wiring.** Each `main_*.dart` constructs the repositories +
 services and injects them into a `ChangeNotifier` controller exposed via

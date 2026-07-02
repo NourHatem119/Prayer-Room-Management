@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'src/data/aladhan_api.dart';
+import 'src/data/backend_setup.dart';
+import 'src/data/ids_prayer_repository.dart';
 import 'src/data/mock_prayer_repository.dart';
 import 'src/data/prayer_repository.dart';
 import 'src/data/settings_repository.dart';
+import 'src/display/display_config.dart';
 import 'src/display/display_controller.dart';
 import 'src/display/display_screen.dart';
 import 'src/display/kiosk/kiosk_mode.dart';
@@ -19,12 +22,29 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await enableKioskMode();
 
-  // Mock-first wiring: shared in-memory repositories. Swap these two lines for
-  // Firestore/Supabase-backed implementations to go live.
-  final prayers = MockPrayerRepository();
-  final settings = MockSettingsRepository();
   final api = AladhanApi();
   final clock = ClockService();
+
+  // Data source priority:
+  //  1. Shared Firestore backend (when --dart-define Firebase config is given),
+  //     wrapped in a locally-cached, offline-capable repository for the kiosk.
+  //  2. The imported IDS schedule (assets/ids/*.idst).
+  //  3. The in-memory mock.
+  final backend = await tryFirebaseBackend(cacheDisplay: true);
+  final PrayerRepository prayers;
+  final SettingsRepository settings;
+  if (backend != null) {
+    prayers = backend.prayers;
+    settings = backend.settings;
+  } else {
+    settings = MockSettingsRepository();
+    final ids = await IdsPrayerRepository.loadFromAssets(year: clock.today.year);
+    final hasIdsData = (await ids.getRange(
+      DateTime(2000),
+      DateTime(2100),
+    )).isNotEmpty;
+    prayers = hasIdsData ? ids : MockPrayerRepository();
+  }
 
   runApp(
     DisplayApp(
@@ -32,6 +52,11 @@ Future<void> main() async {
       settings: settings,
       api: api,
       clock: clock,
+      // Faithful IDS cadence: DisplayConfig.idsDefaults(). Demo cycles every
+      // screen quickly so the full rotation is visible at a glance.
+      config: DisplayConfig.demoAllScreens(),
+      // The kiosk is read-only: the admin dashboard fills the DB from Aladhan.
+      autoFillFromApi: false,
     ),
   );
 }
@@ -43,12 +68,16 @@ class DisplayApp extends StatelessWidget {
     required this.settings,
     required this.api,
     required this.clock,
+    required this.config,
+    this.autoFillFromApi = false,
   });
 
   final PrayerRepository prayers;
   final SettingsRepository settings;
   final AladhanApi api;
   final ClockService clock;
+  final DisplayConfig config;
+  final bool autoFillFromApi;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +90,8 @@ class DisplayApp extends StatelessWidget {
             settings: settings,
             api: api,
             clock: clock,
+            config: config,
+            autoFillFromApi: autoFillFromApi,
           ),
         ),
       ],

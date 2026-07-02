@@ -1,358 +1,89 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 
-import '../models/day_time.dart';
-import '../models/prayer_day.dart';
-import '../services/clock_service.dart';
-import '../services/hijri_service.dart';
-import '../theme/app_theme.dart';
+import 'display_config.dart';
 import 'display_controller.dart';
-import 'widgets/live_clock.dart';
+import 'kiosk_frame.dart';
+import 'screens/athan_screen.dart';
+import 'screens/call_screens.dart';
+import 'screens/clock_screen.dart';
+import 'screens/dua_screens.dart';
+import 'screens/info_screens.dart';
+import 'screens/monthly_screen.dart';
+import 'screens/salah_clocks_screen.dart';
 
-/// The 24/7 kiosk board: header (mosque name, live clock, dual date) over a
-/// split layout of Beginning (Adhan) times and Jama'ah (congregation) times.
+/// The 24/7 kiosk board. Hosts the persistent [KioskFrame] chrome and swaps the
+/// main pane between rotation/event screens as the [DisplayController] advances.
 class DisplayScreen extends StatelessWidget {
   const DisplayScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<DisplayController>();
-    return Scaffold(
-      backgroundColor: AppTheme.displayBg,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const _Header(),
-            Expanded(
-              child: controller.loading && controller.today == null
-                  ? const Center(
-                      child: CircularProgressIndicator(color: Colors.white),
-                    )
-                  : controller.today == null
-                  ? const _NoData()
-                  : const _Body(),
-            ),
-            const _Footer(),
-          ],
+    final hasDay = controller.today != null;
+    final loading = controller.loading && !hasDay;
+
+    final Widget main = loading
+        ? const _Loading()
+        : _screenFor(controller.currentScreen, hasDay);
+
+    return KioskFrame(
+      main: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 400),
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeIn,
+        child: KeyedSubtree(
+          key: ValueKey(loading ? 'loading' : controller.currentScreen.name),
+          child: main,
         ),
       ),
     );
   }
-}
 
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = context.watch<DisplayController>();
-    final clock = context.watch<ClockService>();
-    const hijri = HijriService();
-    final date = clock.today;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 18),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppTheme.primaryDark, AppTheme.primary],
-        ),
-      ),
-      child: Row(
-        children: [
-          // Mosque name (EN over AR).
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  controller.settings.mosqueName,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  controller.settings.mosqueNameAr,
-                  textDirection: TextDirection.rtl,
-                  style: const TextStyle(color: AppTheme.accent, fontSize: 20),
-                ),
-              ],
-            ),
-          ),
-          const LiveClock(fontSize: 60),
-          // Dual calendar.
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  DateFormat('EEEE, d MMMM yyyy').format(date),
-                  style: const TextStyle(color: Colors.white, fontSize: 20),
-                ),
-                Text(
-                  hijri.format(date),
-                  style: const TextStyle(color: AppTheme.accent, fontSize: 18),
-                ),
-                Text(
-                  hijri.formatArabic(date),
-                  textDirection: TextDirection.rtl,
-                  style: const TextStyle(color: Colors.white70, fontSize: 16),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+  Widget _screenFor(DisplayScreenId id, bool hasDay) {
+    switch (id) {
+      case DisplayScreenId.athan:
+        return hasDay ? const AthanScreen() : const _NoData();
+      case DisplayScreenId.clock:
+        return const ClockScreen();
+      case DisplayScreenId.salahClocks:
+        return hasDay ? const SalahClocksScreen() : const _NoData();
+      case DisplayScreenId.shorouq:
+        return const ProhibitionScreen.shorouq();
+      case DisplayScreenId.zawal:
+        return const ProhibitionScreen.zawal();
+      case DisplayScreenId.announcements:
+        return const AnnouncementsScreen();
+      case DisplayScreenId.committee:
+        return const CommitteeScreen();
+      case DisplayScreenId.idsInfo:
+        return const IdsInfoScreen();
+      case DisplayScreenId.monthly:
+        return hasDay ? const MonthlyScreen() : const _NoData();
+      case DisplayScreenId.duaDonation:
+        return const DuaScreen.donation();
+      case DisplayScreenId.duaTasbeeh:
+        return const DuaScreen.tasbeeh();
+      case DisplayScreenId.generalDua:
+        return const DuaScreen.general();
+      case DisplayScreenId.athanCall:
+        return const AthanCallScreen();
+      case DisplayScreenId.afterAthan:
+        return const DuaScreen.afterAthan();
+      case DisplayScreenId.salahCall:
+        return const SalahCallScreen();
+      case DisplayScreenId.afterSalah:
+        return const DuaScreen.afterSalah();
+    }
   }
 }
 
-class _Body extends StatelessWidget {
-  const _Body();
+class _Loading extends StatelessWidget {
+  const _Loading();
 
   @override
   Widget build(BuildContext context) {
-    final controller = context.watch<DisplayController>();
-    final clock = context.watch<ClockService>();
-    final day = controller.today!;
-    final next = controller.nextPrayer(clock.now);
-
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Larger pane: Beginning (Adhan) times.
-          Expanded(
-            flex: 3,
-            child: _PrayerPane(
-              titleEn: 'Beginning Times',
-              titleAr: 'وقت الأذان',
-              color: AppTheme.paneAdhan,
-              day: day,
-              highlight: next,
-              useJamaah: false,
-            ),
-          ),
-          const SizedBox(width: 24),
-          // Smaller pane: Jama'ah (congregation) times.
-          Expanded(
-            flex: 2,
-            child: _PrayerPane(
-              titleEn: "Jama'ah",
-              titleAr: 'الجماعة',
-              color: AppTheme.paneJamaah,
-              day: day,
-              highlight: next,
-              useJamaah: true,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PrayerPane extends StatelessWidget {
-  const _PrayerPane({
-    required this.titleEn,
-    required this.titleAr,
-    required this.color,
-    required this.day,
-    required this.highlight,
-    required this.useJamaah,
-  });
-
-  final String titleEn;
-  final String titleAr;
-  final Color color;
-  final PrayerDay day;
-  final Prayer? highlight;
-  final bool useJamaah;
-
-  @override
-  Widget build(BuildContext context) {
-    // Jama'ah pane omits Sunrise (no congregation).
-    final prayers = useJamaah
-        ? Prayer.values.where((p) => p.hasJamaah).toList()
-        : Prayer.values;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                titleEn,
-                style: const TextStyle(
-                  color: AppTheme.accent,
-                  fontSize: 30,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(
-                titleAr,
-                textDirection: TextDirection.rtl,
-                style: const TextStyle(
-                  color: AppTheme.accent,
-                  fontSize: 26,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          Divider(color: Colors.white.withValues(alpha: 0.15), height: 28),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                for (final p in prayers)
-                  _PrayerRow(
-                    labelEn: p == Prayer.zuhr ? day.zuhrLabel : p.en,
-                    labelAr: p == Prayer.zuhr ? day.zuhrLabelAr : p.ar,
-                    time: useJamaah ? day.jamaahFor(p) : day.adhanFor(p),
-                    highlighted: useJamaah && p == highlight,
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PrayerRow extends StatelessWidget {
-  const _PrayerRow({
-    required this.labelEn,
-    required this.labelAr,
-    required this.time,
-    required this.highlighted,
-  });
-
-  final String labelEn;
-  final String labelAr;
-  final DayTime? time;
-  final bool highlighted;
-
-  @override
-  Widget build(BuildContext context) {
-    final base = highlighted ? AppTheme.accent : Colors.white;
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        color: highlighted
-            ? AppTheme.accent.withValues(alpha: 0.16)
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-        border: highlighted
-            ? Border.all(color: AppTheme.accent.withValues(alpha: 0.6))
-            : null,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              labelEn,
-              style: TextStyle(
-                color: base,
-                fontSize: 34,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          Text(
-            time?.format() ?? '--:--',
-            style: TextStyle(
-              color: base,
-              fontSize: 40,
-              fontWeight: FontWeight.w700,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          const SizedBox(width: 18),
-          SizedBox(
-            width: 90,
-            child: Text(
-              labelAr,
-              textAlign: TextAlign.right,
-              textDirection: TextDirection.rtl,
-              style: TextStyle(
-                color: base.withValues(alpha: 0.85),
-                fontSize: 30,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Footer extends StatelessWidget {
-  const _Footer();
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = context.watch<DisplayController>();
-    final clock = context.watch<ClockService>();
-    final cd = controller.countdown(clock.now);
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
-      color: Colors.black.withValues(alpha: 0.25),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          if (cd != null)
-            Text(
-              'Next: ${cd.prayer == Prayer.zuhr ? controller.today!.zuhrLabel : cd.prayer.en}'
-              ' at ${cd.at.format()}  ·  in ${_humanize(cd.minutesLeft)}',
-              style: const TextStyle(color: Colors.white, fontSize: 20),
-            )
-          else
-            const Text(
-              'All congregations complete for today',
-              style: TextStyle(color: Colors.white70, fontSize: 20),
-            ),
-          if (controller.usingFallback)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppTheme.accent.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: const Text(
-                'Estimated times (API fallback)',
-                style: TextStyle(color: AppTheme.accent, fontSize: 14),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  String _humanize(int minutes) {
-    if (minutes <= 0) return 'now';
-    final h = minutes ~/ 60;
-    final m = minutes % 60;
-    if (h == 0) return '$m min';
-    return '${h}h ${m}m';
+    return const Center(child: CircularProgressIndicator(color: Colors.white));
   }
 }
 

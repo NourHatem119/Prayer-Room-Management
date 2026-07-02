@@ -43,16 +43,27 @@ class AladhanApi {
         '${date.day.toString().padLeft(2, '0')}-'
         '${date.month.toString().padLeft(2, '0')}-'
         '${date.year}';
+    // Mirrors the tuned Southampton request: method 4, Asr school, per-prayer
+    // `tune` offsets, midnight mode and the middle-of-night latitude rule so
+    // Fajr/Isha resolve correctly at high summer latitudes.
     final uri = Uri.parse('$_base/timings/$dmy').replace(
       queryParameters: {
         'latitude': settings.latitude.toString(),
         'longitude': settings.longitude.toString(),
         'method': settings.method.apiCode.toString(),
+        'tune': settings.tune.join(','),
+        'school': settings.school.toString(),
+        'midnightMode': settings.midnightMode.toString(),
+        'latitudeAdjustmentMethod': settings.latitudeAdjustmentMethod.toString(),
+        if (settings.timezoneString != null)
+          'timezonestring': settings.timezoneString!,
       },
     );
 
     try {
-      final res = await _client.get(uri).timeout(const Duration(seconds: 10));
+      final res = await _client
+          .get(uri, headers: const {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 10));
       if (res.statusCode != 200) return null;
       final body = jsonDecode(res.body) as Map<String, dynamic>;
       final timings = (body['data'] as Map<String, dynamic>)['timings']

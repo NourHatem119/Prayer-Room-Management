@@ -77,6 +77,31 @@ class _MonthBar extends StatelessWidget {
             icon: const Icon(Icons.today),
             label: const Text('This month'),
           ),
+          if (controller.canFetchFromApi) ...[
+            const SizedBox(width: 16),
+            FilledButton.icon(
+              onPressed: controller.fetching
+                  ? null
+                  : () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final message = await controller
+                          .fetchVisibleMonthFromApi();
+                      messenger.showSnackBar(
+                        SnackBar(content: Text(message)),
+                      );
+                    },
+              icon: controller.fetching
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.cloud_download_outlined),
+              label: Text(
+                controller.fetching ? 'Fetching…' : 'Fetch from Aladhan',
+              ),
+            ),
+          ],
           const Spacer(),
           _LegendDot(color: Colors.green, label: 'Has data'),
           const SizedBox(width: 16),

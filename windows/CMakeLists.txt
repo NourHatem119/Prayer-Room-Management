@@ -10,6 +10,11 @@ set(BINARY_NAME "prayer_room_management")
 # versions of CMake.
 cmake_policy(VERSION 3.14...3.25)
 
+# The Firebase C++ SDK (pulled in by cloud_firestore on Windows) declares a very
+# old cmake_minimum_required that CMake >= 4 refuses to configure. Treat any
+# lower minimum as 3.5 so it builds. No effect on CMake < 4.
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+
 # Define build configuration option.
 get_property(IS_MULTICONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(IS_MULTICONFIG)

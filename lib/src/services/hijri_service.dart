@@ -12,6 +12,15 @@ class HijriService {
     return '${h.hDay} ${h.longMonthName} ${h.hYear} AH';
   }
 
+  /// Returns the numeric Hijri date, e.g. `12/4/1447` (day/month/year).
+  String formatNumeric(DateTime date) {
+    final h = HijriCalendar.fromDate(date);
+    return '${h.hDay}/${h.hMonth}/${h.hYear}';
+  }
+
+  /// Returns the (English) long month name for the date, e.g. `Rabi al-Akhar`.
+  String monthName(DateTime date) => HijriCalendar.fromDate(date).longMonthName;
+
   /// Returns the Arabic-formatted Hijri date, e.g. `١٢ رمضان ١٤٤٧ هـ`.
   String formatArabic(DateTime date) {
     final h = HijriCalendar.fromDate(date);

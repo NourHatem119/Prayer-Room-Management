@@ -149,4 +149,57 @@ class PrayerDay {
       '${d.day.toString().padLeft(2, '0')}';
 
   String get key => dateKey(date);
+
+  /// Serializes to a plain map (times as `HH:MM`, date as `YYYY-MM-DD`) for the
+  /// local cache file and Firestore documents. The document/cache key is [key].
+  Map<String, dynamic> toMap() => {
+    'date': key,
+    'fajrAdhan': fajrAdhan?.toJson(),
+    'fajrJamaah': fajrJamaah?.toJson(),
+    'shorouq': shorouq?.toJson(),
+    'zuhrAdhan': zuhrAdhan?.toJson(),
+    'zuhrJamaah': zuhrJamaah?.toJson(),
+    'asrAdhan': asrAdhan?.toJson(),
+    'asrJamaah': asrJamaah?.toJson(),
+    'maghribAdhan': maghribAdhan?.toJson(),
+    'maghribJamaah': maghribJamaah?.toJson(),
+    'ishaAdhan': ishaAdhan?.toJson(),
+    'ishaJamaah': ishaJamaah?.toJson(),
+    'jumuahJamaah': jumuahJamaah?.toJson(),
+    'source': source.name,
+  };
+
+  /// Rebuilds from [toMap]. Malformed/absent times become null.
+  factory PrayerDay.fromMap(Map<String, dynamic> map) {
+    DayTime? t(String k) => DayTime.fromJson(map[k]);
+    return PrayerDay(
+      date: parseDateKey(map['date'] as String),
+      fajrAdhan: t('fajrAdhan'),
+      fajrJamaah: t('fajrJamaah'),
+      shorouq: t('shorouq'),
+      zuhrAdhan: t('zuhrAdhan'),
+      zuhrJamaah: t('zuhrJamaah'),
+      asrAdhan: t('asrAdhan'),
+      asrJamaah: t('asrJamaah'),
+      maghribAdhan: t('maghribAdhan'),
+      maghribJamaah: t('maghribJamaah'),
+      ishaAdhan: t('ishaAdhan'),
+      ishaJamaah: t('ishaJamaah'),
+      jumuahJamaah: t('jumuahJamaah'),
+      source: PrayerSource.values.firstWhere(
+        (s) => s.name == map['source'],
+        orElse: () => PrayerSource.manual,
+      ),
+    );
+  }
+
+  /// Parses a `YYYY-MM-DD` key back into a local date-only [DateTime].
+  static DateTime parseDateKey(String key) {
+    final parts = key.split('-');
+    return DateTime(
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+      int.parse(parts[2]),
+    );
+  }
 }
